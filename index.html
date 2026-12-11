@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unsupervised Learning Interactive Simulator</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for Loss & Metric Tracking -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Inter Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Scrollbar styling */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- Header Navigation -->
+  <header class="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-30 px-4 py-3 flex items-center justify-between backdrop-blur-md">
+    <div class="flex items-center space-x-3">
+      <div class="p-2 bg-gradient-to-tr from-emerald-600 to-teal-500 rounded-xl text-white shadow-lg shadow-emerald-500/20">
+        <i class="fa-solid fa-shapes text-xl"></i>
+      </div>
+      <div>
+        <h1 class="font-extrabold text-lg leading-none tracking-tight text-white flex items-center gap-2">
+          Unsupervised Learning Lab
+          <span class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Interactive</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">Explore Clustering, PCA, Anomaly Detection & Voronoi Partitions</p>
+      </div>
+    </div>
+
+    <!-- Top Action Presets -->
+    <div class="flex items-center space-x-2">
+      <div class="hidden md:flex items-center bg-slate-800/80 p-1 rounded-lg border border-slate-700/60 mr-2">
+        <span class="text-[11px] text-slate-400 font-semibold px-2">Guided Scenarios:</span>
+        <button id="preset-kmeans-moons" class="px-2.5 py-1 text-xs font-medium rounded hover:bg-slate-700 text-amber-400 transition">K-Means Failure</button>
+        <button id="preset-dbscan-shapes" class="px-2.5 py-1 text-xs font-medium rounded hover:bg-slate-700 text-emerald-400 transition">DBSCAN Shapes</button>
+        <button id="preset-pca-demo" class="px-2.5 py-1 text-xs font-medium rounded hover:bg-slate-700 text-sky-400 transition">PCA Projection</button>
+        <button id="preset-outliers" class="px-2.5 py-1 text-xs font-medium rounded hover:bg-slate-700 text-rose-400 transition">Outlier Detection</button>
+      </div>
+      <button id="btn-open-primer" class="px-3 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 rounded-lg transition flex items-center gap-1.5">
+        <i class="fa-solid fa-lightbulb text-amber-400"></i> Primer
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Grid Layout -->
+  <main class="flex-1 p-3 md:p-4 max-w-[1750px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Controls Panel (4 Columns) -->
+    <section class="lg:col-span-4 flex flex-col space-y-4">
+      
+      <!-- Algorithm & Mode Selection Card -->
+      <div class="glass-card rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <i class="fa-solid fa-sliders text-emerald-500"></i> Algorithm Selection
+          </h2>
+          <span id="badge-algo-type" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">Clustering</span>
+        </div>
+
+        <select id="select-algo" class="w-full bg-slate-900 border border-emerald-500/40 text-emerald-400 font-bold rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="kmeans">K-Means Clustering</option>
+          <option value="dbscan">DBSCAN (Density-Based)</option>
+          <option value="hac">Hierarchical Agglomerative (HAC)</option>
+          <option value="pca">PCA (Principal Component Analysis)</option>
+          <option value="outlier">Anomaly / Outlier Detection</option>
+        </select>
+      </div>
+
+      <!-- Hyperparameter Customization Card -->
+      <div class="glass-card rounded-xl p-4 flex-1 flex flex-col justify-between">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-gear text-emerald-500"></i> Hyperparameters & Settings
+          </h2>
+
+          <div id="hyperparams-dynamic" class="space-y-4">
+            <!-- Dynamic Controls inserted via JS -->
+          </div>
+        </div>
+
+        <!-- Synthetic Dataset Generator Controls -->
+        <div class="mt-4 pt-3 border-t border-slate-800 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <i class="fa-solid fa-database text-emerald-500"></i> Synthetic Dataset
+          </h3>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Pattern</label>
+              <select id="select-dataset" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                <option value="blobs">Gaussian Blobs</option>
+                <option value="moons">Two Moons</option>
+                <option value="rings">Concentric Rings</option>
+                <option value="anisotropic">Anisotropic Stretch</option>
+                <option value="density">Density Differences</option>
+                <option value="uniform">Uniform Noise</option>
+              </select>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] font-semibold text-slate-300 mb-1">
+                <span>Noise Level</span>
+                <span id="val-noise" class="font-mono text-slate-400">0.08</span>
+              </div>
+              <input type="range" id="input-noise" min="0" max="0.3" step="0.02" value="0.08" class="w-full accent-emerald-500 bg-slate-800 h-1.5 rounded appearance-none cursor-pointer mt-2">
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs pt-1">
+            <span class="text-slate-400">Sample Size ($N$):</span>
+            <div class="flex gap-1.5">
+              <button class="btn-sample-n px-2 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300 text-[11px] hover:bg-slate-700" data-n="60">60</button>
+              <button class="btn-sample-n px-2 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300 text-[11px] hover:bg-slate-700 font-bold text-emerald-400" data-n="120">120</button>
+              <button class="btn-sample-n px-2 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300 text-[11px] hover:bg-slate-700" data-n="250">250</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- Center Interactive Canvas (5 Columns) -->
+    <section class="lg:col-span-5 flex flex-col space-y-3">
+      
+      <!-- Canvas Control Toolbar -->
+      <div class="glass-card rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-play" class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition">
+            <i class="fa-solid fa-play" id="icon-play"></i> <span id="text-play">Auto Run</span>
+          </button>
+          <button id="btn-step" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold transition border border-slate-700/60">
+            <i class="fa-solid fa-forward-step"></i> Step
+          </button>
+          <button id="btn-reset" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition border border-slate-700/60" title="Re-initialize">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+        </div>
+
+        <!-- Canvas Interaction Mode Buttons -->
+        <div class="flex items-center gap-1 text-xs bg-slate-900 p-1 rounded-lg border border-slate-800">
+          <button id="tool-pointer" class="px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 text-white shadow" title="Click / Drag Points">
+            <i class="fa-solid fa-arrow-pointer"></i> Select
+          </button>
+          <button id="tool-brush" class="px-2.5 py-1 rounded text-xs font-semibold text-slate-400 hover:bg-slate-800" title="Spray Points">
+            <i class="fa-solid fa-paint-brush"></i> Spray
+          </button>
+          <button id="btn-clear" class="px-2.5 py-1 text-rose-400 hover:bg-rose-950/40 rounded transition" title="Clear Canvas">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Box -->
+      <div class="glass-card rounded-xl p-3 flex-1 flex flex-col items-center justify-center relative overflow-hidden min-h-[440px]">
+        
+        <!-- Canvas Status & Toggles Overlay -->
+        <div class="absolute top-4 left-4 z-10 flex items-center gap-2">
+          <span id="badge-points-count" class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-slate-900/90 text-slate-300 border border-slate-700 backdrop-blur">
+            N = 0 points
+          </span>
+          <span id="badge-clusters-count" class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-slate-900/90 text-emerald-400 border border-slate-700 backdrop-blur">
+            K = 0 clusters
+          </span>
+        </div>
+
+        <div class="absolute top-4 right-4 z-10 flex items-center gap-1.5 text-[10px] text-slate-300 bg-slate-900/80 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-800">
+          <label class="flex items-center gap-1 cursor-pointer">
+            <input type="checkbox" id="chk-show-overlay" checked class="accent-emerald-500 rounded">
+            <span>Visual Overlays</span>
+          </label>
+        </div>
+
+        <!-- Dynamic HTML5 Canvas -->
+        <div class="w-full flex items-center justify-center flex-1">
+          <canvas id="sim-canvas" class="rounded-lg border border-slate-800/80 bg-slate-950 shadow-inner cursor-crosshair w-full h-full max-h-[540px] max-w-[650px]"></canvas>
+        </div>
+
+        <!-- Footer Instructions -->
+        <div class="w-full mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+          <span>Left-click: Add point | Right-click: Delete | Drag: Move</span>
+          <span id="stat-iteration" class="font-mono text-emerald-400">Iter: 0</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Right Diagnostics & Metrics (3 Columns) -->
+    <section class="lg:col-span-3 flex flex-col space-y-4">
+      
+      <!-- Metrics Dashboard Cards -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="glass-card rounded-xl p-3 text-center">
+          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Silhouette Score</span>
+          <span id="metric-silhouette" class="text-xl font-extrabold text-emerald-400 font-mono mt-0.5 block">0.000</span>
+        </div>
+        <div class="glass-card rounded-xl p-3 text-center">
+          <span id="lbl-metric-secondary" class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Inertia (WCSS)</span>
+          <span id="metric-secondary" class="text-xl font-extrabold text-indigo-400 font-mono mt-0.5 block">0.00</span>
+        </div>
+      </div>
+
+      <!-- PCA / Metric Inspector Card -->
+      <div id="card-inspector" class="glass-card rounded-xl p-3">
+        <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
+          <span id="lbl-inspector-title">Cluster Summary</span>
+          <i class="fa-solid fa-chart-pie text-slate-500"></i>
+        </h3>
+        <div id="inspector-content" class="text-xs space-y-1.5 font-mono text-slate-300">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Chart.js Loss / WCSS Curve -->
+      <div class="glass-card rounded-xl p-3 flex-1 flex flex-col justify-between">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-2">
+          <i class="fa-solid fa-chart-line text-emerald-500"></i> Convergence / WCSS Tracking
+        </h3>
+        <div class="h-44 w-full relative">
+          <canvas id="chart-metrics"></canvas>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Educational Primer Modal -->
+  <div id="modal-primer" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+      <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-graduation-cap text-emerald-500"></i> Unsupervised Learning Primer
+        </h3>
+        <button id="btn-close-modal" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs text-slate-300 leading-relaxed">
+        <div>
+          <h4 class="font-bold text-white text-sm mb-1">1. K-Means vs DBSCAN</h4>
+          <p><strong>K-Means:</strong> Partitions data into $K$ spherical clusters by minimizing Within-Cluster Sum-of-Squares (WCSS). Struggles with non-globular shapes (like Moons or Rings).</p>
+          <p class="mt-1"><strong>DBSCAN:</strong> Density-based method that finds arbitrary shape clusters and automatically identifies noise/outlier points based on radius ($\epsilon$) and density threshold ($MinPts$).</p>
+        </div>
+
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">
+          <h4 class="font-bold text-emerald-400 text-sm">2. Principal Component Analysis (PCA)</h4>
+          <p>Calculates orthogonal axes of maximal variance by performing Eigen-decomposition on the 2D covariance matrix. PC1 captures the direction of greatest variance.</p>
+        </div>
+
+        <div>
+          <h4 class="font-bold text-white text-sm mb-1">3. Evaluation Metrics</h4>
+          <p><strong>Silhouette Coefficient:</strong> Measures how similar an object is to its own cluster compared to other clusters. Values range from -1 (poor) to +1 (perfect separation).</p>
+        </div>
+      </div>
+
+      <div class="mt-6 text-right">
+        <button id="btn-modal-gotit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold shadow-lg shadow-emerald-500/30">
+          Got it!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Simulator Engine -->
+  <script>
+    // --- APP GLOBAL STATE ---
+    const APP = {
+      algo: 'kmeans', // kmeans, dbscan, hac, pca, outlier
+      datasetName: 'blobs',
+      sampleN: 120,
+      noise: 0.08,
+      
+      // Data Points: [{ x: float(-1..1), y: float(-1..1), cluster: int, isNoise: bool, anomalyScore: float }]
+      points: [],
+      
+      // Control State
+      toolMode: 'pointer', // pointer, brush
+      isRunning: false,
+      iteration: 0,
+      showOverlays: true,
+      animationId: null,
+
+      // Spray Tool State
+      isSpraying: false,
+      sprayIntervalId: null,
+      mouseDomainPos: { x: 0, y: 0 },
+      mouseCanvasPos: { x: 0, y: 0 },
+      isMouseOverCanvas: false,
+
+      // Hyperparameters
+      params: {
+        k: 3,
+        distanceMetric: 'euclidean', // euclidean, manhattan
+        dbscanEps: 0.18,
+        dbscanMinPts: 4,
+        hacLinkage: 'average', // single, complete, average
+        outlierThreshold: 0.85
+      },
+
+      // Algorithm Visual State
+      kmeansCentroids: [],
+      pcaData: { pc1: {x:1, y:0}, pc2: {x:0, y:1}, var1: 0, var2: 0 },
+      hacClusters: [],
+
+      // Analytics History
+      history: {
+        wcss: [],
+        silhouette: []
+      }
+    };
+
+    const CLUSTER_COLORS = [
+      '#10b981', '#3b82f6', '#f97316', '#a855f7', 
+      '#ec4899', '#06b6d4', '#eab308', '#84cc16', 
+      '#f43f5e', '#64748b'
+    ];
+
+    let metricsChartInstance = null;
+
+    // --- DATASET GENERATOR ENGINE ---
+    function generateDataset() {
+      APP.points = [];
+      const N = APP.sampleN;
+      const noise = APP.noise;
+
+      if (APP.datasetName === 'blobs') {
+        const centers = [
+          { x: -0.45, y: 0.45 },
+          { x: 0.45, y: 0.45 },
+          { x: 0.0, y: -0.45 }
+        ];
+        for (let i = 0; i < N; i++) {
+          const c = centers[i % centers.length];
+          const x = c.x + (Math.random() - 0.5) * (0.35 + noise);
+          const y = c.y + (Math.random() - 0.5) * (0.35 + noise);
+          APP.points.push({ x: Math.max(-0.9, Math.min(0.9, x)), y: Math.max(-0.9, Math.min(0.9, y)), cluster: -1 });
+        }
+      } else if (APP.datasetName === 'moons') {
+        const nHalf = Math.floor(N / 2);
+        for (let i = 0; i < nHalf; i++) {
+          const theta = (i / nHalf) * Math.PI;
+          const x = Math.cos(theta) - 0.35 + (Math.random() - 0.5) * noise * 1.5;
+          const y = Math.sin(theta) - 0.15 + (Math.random() - 0.5) * noise * 1.5;
+          APP.points.push({ x: x * 0.75, y: y * 0.75, cluster: -1 });
+        }
+        for (let i = 0; i < nHalf; i++) {
+          const theta = (i / nHalf) * Math.PI;
+          const x = 1 - Math.cos(theta) - 0.35 + (Math.random() - 0.5) * noise * 1.5;
+          const y = 0.5 - Math.sin(theta) - 0.35 + (Math.random() - 0.5) * noise * 1.5;
+          APP.points.push({ x: x * 0.75, y: y * 0.75, cluster: -1 });
+        }
+      } else if (APP.datasetName === 'rings') {
+        for (let i = 0; i < N; i++) {
+          const isOuter = (i < N * 0.6);
+          const r = isOuter ? 0.75 + (Math.random() - 0.5) * noise : 0.25 + (Math.random() - 0.5) * noise;
+          const theta = Math.random() * Math.PI * 2;
+          APP.points.push({ x: r * Math.cos(theta), y: r * Math.sin(theta), cluster: -1 });
+        }
+      } else if (APP.datasetName === 'anisotropic') {
+        for (let i = 0; i < N; i++) {
+          const rawX = (Math.random() - 0.5) * 1.4;
+          const rawY = (Math.random() - 0.5) * 0.35;
+          // Rotate by 45 deg
+          const x = rawX * Math.cos(Math.PI/4) - rawY * Math.sin(Math.PI/4);
+          const y = rawX * Math.sin(Math.PI/4) + rawY * Math.cos(Math.PI/4);
+          APP.points.push({ x: x + (Math.random() - 0.5) * noise, y: y + (Math.random() - 0.5) * noise, cluster: -1 });
+        }
+      } else if (APP.datasetName === 'density') {
+        // High density small cluster + sparse large cluster
+        const nDense = Math.floor(N * 0.7);
+        for (let i = 0; i < nDense; i++) {
+          const r = Math.random() * 0.2;
+          const theta = Math.random() * Math.PI * 2;
+          APP.points.push({ x: -0.4 + r * Math.cos(theta), y: 0.3 + r * Math.sin(theta), cluster: -1 });
+        }
+        for (let i = 0; i < N - nDense; i++) {
+          const r = Math.random() * 0.55;
+          const theta = Math.random() * Math.PI * 2;
+          APP.points.push({ x: 0.3 + r * Math.cos(theta), y: -0.2 + r * Math.sin(theta), cluster: -1 });
+        }
+      } else if (APP.datasetName === 'uniform') {
+        for (let i = 0; i < N; i++) {
+          APP.points.push({
+            x: (Math.random() - 0.5) * 1.6,
+            y: (Math.random() - 0.5) * 1.6,
+            cluster: -1
+          });
+        }
+      }
+
+      resetAlgorithmState();
+    }
+
+    function resetAlgorithmState() {
+      APP.iteration = 0;
+      APP.history.wcss = [];
+      APP.history.silhouette = [];
+      APP.points.forEach(p => { p.cluster = -1; p.isNoise = false; p.anomalyScore = 0; });
+
+      if (APP.algo === 'kmeans') {
+        // Initialize K Random Centroids
+        APP.kmeansCentroids = [];
+        for (let k = 0; k < APP.params.k; k++) {
+          if (APP.points.length > 0) {
+            const p = APP.points[Math.floor(Math.random() * APP.points.length)];
+            APP.kmeansCentroids.push({ x: p.x + (Math.random() - 0.5) * 0.1, y: p.y + (Math.random() - 0.5) * 0.1 });
+          } else {
+            APP.kmeansCentroids.push({ x: (Math.random() - 0.5) * 1.2, y: (Math.random() - 0.5) * 1.2 });
+          }
+        }
+      }
+
+      executeCurrentAlgorithm();
+      updateBadges();
+      renderSimulation();
+    }
+
+    // --- ALGORITHM IMPLEMENTATIONS ---
+    function executeCurrentAlgorithm() {
+      if (APP.points.length === 0) return;
+
+      if (APP.algo === 'kmeans') {
+        runKMeansStep();
+      } else if (APP.algo === 'dbscan') {
+        runDBSCAN();
+      } else if (APP.algo === 'hac') {
+        runHAC();
+      } else if (APP.algo === 'pca') {
+        runPCA();
+      } else if (APP.algo === 'outlier') {
+        runOutlierDetection();
+      }
+
+      calculateMetrics();
+    }
+
+    // 1. K-Means Algorithm Step
+    function runKMeansStep() {
+      if (APP.kmeansCentroids.length === 0) return;
+      const K = APP.kmeansCentroids.length;
+
+      // Assign Points to Nearest Centroid
+      APP.points.forEach(p => {
+        let minDist = Infinity;
+        let bestK = 0;
+        APP.kmeansCentroids.forEach((c, idx) => {
+          const d = APP.params.distanceMetric === 'euclidean'
+            ? Math.hypot(p.x - c.x, p.y - c.y)
+            : Math.abs(p.x - c.x) + Math.abs(p.y - c.y);
+          if (d < minDist) {
+            minDist = d;
+            bestK = idx;
+          }
+        });
+        p.cluster = bestK;
+      });
+
+      // Update Centroids Position
+      for (let k = 0; k < K; k++) {
+        const assigned = APP.points.filter(p => p.cluster === k);
+        if (assigned.length > 0) {
+          const meanX = assigned.reduce((s, p) => s + p.x, 0) / assigned.length;
+          const meanY = assigned.reduce((s, p) => s + p.y, 0) / assigned.length;
+          APP.kmeansCentroids[k] = { x: meanX, y: meanY };
+        }
+      }
+    }
+
+    // 2. DBSCAN Density Clustering
+    function runDBSCAN() {
+      const eps = APP.params.dbscanEps;
+      const minPts = APP.params.dbscanMinPts;
+      const pts = APP.points;
+      
+      pts.forEach(p => { p.cluster = -1; p.isNoise = false; p.isCore = false; });
+      let currentCluster = 0;
+
+      // Distance lookup
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.cluster !== -1 || p.isNoise) continue;
+
+        const neighbors = pts.filter(other => dist(p, other) <= eps);
+
+        if (neighbors.length < minPts) {
+          p.isNoise = true;
+        } else {
+          p.isCore = true;
+          p.cluster = currentCluster;
+          
+          let queue = [...neighbors.filter(n => n !== p)];
+          while (queue.length > 0) {
+            const q = queue.shift();
+            if (q.isNoise) {
+              q.isNoise = false;
+              q.cluster = currentCluster;
+            }
+            if (q.cluster !== -1) continue;
+
+            q.cluster = currentCluster;
+            const qNeighbors = pts.filter(other => dist(q, other) <= eps);
+            if (qNeighbors.length >= minPts) {
+              q.isCore = true;
+              queue.push(...qNeighbors.filter(qn => qn.cluster === -1 && !queue.includes(qn)));
+            }
+          }
+          currentCluster++;
+        }
+      }
+    }
+
+    // 3. Hierarchical Agglomerative Clustering (HAC)
+    function runHAC() {
+      const pts = APP.points;
+      if (pts.length === 0) return;
+
+      // Start with each point in its own cluster
+      let clusters = pts.map((p, i) => ({ id: i, points: [p] }));
+      const targetK = Math.min(APP.params.k, pts.length);
+
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+      const clusterDist = (c1, c2) => {
+        let dVal = APP.params.hacLinkage === 'single' ? Infinity : (APP.params.hacLinkage === 'complete' ? -Infinity : 0);
+        let count = 0;
+        for (let p1 of c1.points) {
+          for (let p2 of c2.points) {
+            const d = dist(p1, p2);
+            if (APP.params.hacLinkage === 'single') dVal = Math.min(dVal, d);
+            else if (APP.params.hacLinkage === 'complete') dVal = Math.max(dVal, d);
+            else { dVal += d; count++; }
+          }
+        }
+        return APP.params.hacLinkage === 'average' ? dVal / count : dVal;
+      };
+
+      while (clusters.length > targetK) {
+        let minD = Infinity;
+        let mergeI = 0, mergeJ = 1;
+        for (let i = 0; i < clusters.length; i++) {
+          for (let j = i + 1; j < clusters.length; j++) {
+            const d = clusterDist(clusters[i], clusters[j]);
+            if (d < minD) {
+              minD = d; mergeI = i; mergeJ = j;
+            }
+          }
+        }
+
+        // Merge clusters
+        clusters[mergeI].points.push(...clusters[mergeJ].points);
+        clusters.splice(mergeJ, 1);
+      }
+
+      // Assign cluster indices back to points
+      clusters.forEach((c, idx) => {
+        c.points.forEach(p => { p.cluster = idx; });
+      });
+    }
+
+    // 4. Principal Component Analysis (PCA)
+    function runPCA() {
+      const pts = APP.points;
+      if (pts.length < 2) return;
+
+      // Compute Mean
+      const meanX = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+      const meanY = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+
+      // Covariance Matrix [[covXX, covXY], [covXY, covYY]]
+      let covXX = 0, covXY = 0, covYY = 0;
+      pts.forEach(p => {
+        const dx = p.x - meanX;
+        const dy = p.y - meanY;
+        covXX += dx * dx;
+        covXY += dx * dy;
+        covYY += dy * dy;
+      });
+      covXX /= pts.length;
+      covXY /= pts.length;
+      covYY /= pts.length;
+
+      // 2x2 Symmetric Matrix Eigen-Decomposition
+      const trace = covXX + covYY;
+      const det = covXX * covYY - covXY * covXY;
+      const lambda1 = trace / 2 + Math.sqrt(Math.max(0, (trace * trace) / 4 - det));
+      const lambda2 = trace / 2 - Math.sqrt(Math.max(0, (trace * trace) / 4 - det));
+
+      // Eigenvectors
+      let e1 = { x: 1, y: 0 }, e2 = { x: 0, y: 1 };
+      if (Math.abs(covXY) > 1e-6) {
+        e1 = { x: lambda1 - covYY, y: covXY };
+        e2 = { x: lambda2 - covYY, y: covXY };
+      } else {
+        e1 = covXX >= covYY ? { x: 1, y: 0 } : { x: 0, y: 1 };
+        e2 = covXX >= covYY ? { x: 0, y: 1 } : { x: 1, y: 0 };
+      }
+
+      // Normalize vectors
+      const mag1 = Math.hypot(e1.x, e1.y) || 1;
+      const mag2 = Math.hypot(e2.x, e2.y) || 1;
+      e1 = { x: e1.x / mag1, y: e1.y / mag1 };
+      e2 = { x: e2.x / mag2, y: e2.y / mag2 };
+
+      const totalVar = lambda1 + lambda2 || 1;
+      APP.pcaData = {
+        mean: { x: meanX, y: meanY },
+        pc1: e1,
+        pc2: e2,
+        var1: (lambda1 / totalVar) * 100,
+        var2: (lambda2 / totalVar) * 100
+      };
+
+      pts.forEach(p => { p.cluster = 0; });
+    }
+
+    // 5. Anomaly / Outlier Detection (Mahalanobis Distance)
+    function runOutlierDetection() {
+      const pts = APP.points;
+      if (pts.length < 3) return;
+
+      const meanX = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+      const meanY = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+
+      let stdX = Math.sqrt(pts.reduce((s, p) => s + Math.pow(p.x - meanX, 2), 0) / pts.length) || 1;
+      let stdY = Math.sqrt(pts.reduce((s, p) => s + Math.pow(p.y - meanY, 2), 0) / pts.length) || 1;
+
+      pts.forEach(p => {
+        const normD = Math.hypot((p.x - meanX) / stdX, (p.y - meanY) / stdY);
+        p.anomalyScore = Math.min(1.0, normD / 3.0);
+        p.isNoise = p.anomalyScore > APP.params.outlierThreshold;
+        p.cluster = p.isNoise ? -1 : 0;
+      });
+    }
+
+    // --- ANALYTICS & SILHOUETTE METRICS ---
+    function calculateMetrics() {
+      const pts = APP.points;
+      if (pts.length < 4) return;
+
+      // 1. Calculate WCSS (Within-Cluster Sum of Squares)
+      let wcss = 0;
+      if (APP.algo === 'kmeans' && APP.kmeansCentroids.length > 0) {
+        pts.forEach(p => {
+          if (p.cluster >= 0 && p.cluster < APP.kmeansCentroids.length) {
+            const c = APP.kmeansCentroids[p.cluster];
+            wcss += Math.pow(p.x - c.x, 2) + Math.pow(p.y - c.y, 2);
+          }
+        });
+      }
+
+      // 2. Simplified Silhouette Coefficient Calculation
+      let totalSilhouette = 0;
+      let countedPts = 0;
+
+      for (let i = 0; i < pts.length; i += 2) { // Subsample for real-time speed
+        const p = pts[i];
+        if (p.cluster < 0) continue;
+
+        // Intra-cluster distance (a)
+        const sameCluster = pts.filter(other => other.cluster === p.cluster && other !== p);
+        if (sameCluster.length === 0) continue;
+        const a = sameCluster.reduce((s, o) => s + Math.hypot(p.x - o.x, p.y - o.y), 0) / sameCluster.length;
+
+        // Nearest extra-cluster distance (b)
+        let b = Infinity;
+        const clusters = [...new Set(pts.map(o => o.cluster))].filter(c => c >= 0 && c !== p.cluster);
+        clusters.forEach(cIdx => {
+          const otherCluster = pts.filter(o => o.cluster === cIdx);
+          const avgD = otherCluster.reduce((s, o) => s + Math.hypot(p.x - o.x, p.y - o.y), 0) / otherCluster.length;
+          b = Math.min(b, avgD);
+        });
+
+        if (b !== Infinity) {
+          const sVal = (b - a) / Math.max(a, b);
+          totalSilhouette += sVal;
+          countedPts++;
+        }
+      }
+
+      const meanSilhouette = countedPts > 0 ? totalSilhouette / countedPts : 0;
+
+      document.getElementById('metric-silhouette').innerText = meanSilhouette.toFixed(3);
+      document.getElementById('metric-secondary').innerText = wcss.toFixed(2);
+
+      APP.history.wcss.push(wcss);
+      APP.history.silhouette.push(meanSilhouette);
+
+      updateInspectorCard();
+      updateMetricsChart();
+    }
+
+    function updateInspectorCard() {
+      const content = document.getElementById('inspector-content');
+      const title = document.getElementById('lbl-inspector-title');
+
+      if (APP.algo === 'pca') {
+        title.innerText = 'PCA Variance Ratios';
+        content.innerHTML = `
+          <div class="flex justify-between"><span>PC1 Variance:</span> <strong class="text-sky-400">${APP.pcaData.var1.toFixed(1)}%</strong></div>
+          <div class="flex justify-between"><span>PC2 Variance:</span> <strong class="text-indigo-400">${APP.pcaData.var2.toFixed(1)}%</strong></div>
+          <div class="flex justify-between"><span>Vector PC1:</span> <span class="text-slate-400">[${APP.pcaData.pc1.x.toFixed(2)}, ${APP.pcaData.pc1.y.toFixed(2)}]</span></div>
+        `;
+      } else if (APP.algo === 'dbscan') {
+        title.innerText = 'DBSCAN Clusters';
+        const noiseCount = APP.points.filter(p => p.isNoise).length;
+        const coreCount = APP.points.filter(p => p.isCore).length;
+        content.innerHTML = `
+          <div class="flex justify-between"><span>Core Points:</span> <strong class="text-emerald-400">${coreCount}</strong></div>
+          <div class="flex justify-between"><span>Noise Points:</span> <strong class="text-rose-400">${noiseCount}</strong></div>
+          <div class="flex justify-between"><span>Eps Radius:</span> <span class="text-slate-400">${APP.params.dbscanEps}</span></div>
+        `;
+      } else {
+        title.innerText = 'Cluster Summary';
+        const numClusters = new Set(APP.points.map(p => p.cluster).filter(c => c >= 0)).size;
+        content.innerHTML = `
+          <div class="flex justify-between"><span>Active Clusters:</span> <strong class="text-emerald-400">${numClusters}</strong></div>
+          <div class="flex justify-between"><span>Total Points:</span> <strong class="text-slate-200">${APP.points.length}</strong></div>
+        `;
+      }
+    }
+
+    // --- CANVAS RENDERING ENGINE ---
+    function renderSimulation() {
+      const canvas = document.getElementById('sim-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const width = canvas.width = canvas.parentElement.clientWidth;
+      const height = canvas.height = canvas.parentElement.clientHeight;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Coordinate Mapping Functions
+      const toCanvasX = (x) => ((x + 1) / 2) * width;
+      const toCanvasY = (y) => ((1 - y) / 2) * height;
+
+      // 1. Draw Voronoi Background Regions (For K-Means)
+      if (APP.showOverlays && APP.algo === 'kmeans' && APP.kmeansCentroids.length > 0) {
+        const res = 30;
+        const cellW = width / res;
+        const cellH = height / res;
+        for (let i = 0; i < res; i++) {
+          for (let j = 0; j < res; j++) {
+            const cx = (i + 0.5) * cellW;
+            const cy = (j + 0.5) * cellH;
+            const dx = (cx / width) * 2 - 1;
+            const dy = 1 - (cy / height) * 2;
+
+            let minD = Infinity, bestK = 0;
+            APP.kmeansCentroids.forEach((c, idx) => {
+              const d = Math.hypot(dx - c.x, dy - c.y);
+              if (d < minD) { minD = d; bestK = idx; }
+            });
+
+            ctx.fillStyle = CLUSTER_COLORS[bestK % CLUSTER_COLORS.length] + '15'; // Low opacity hex
+            ctx.fillRect(i * cellW, j * cellH, cellW + 0.5, cellH + 0.5);
+          }
+        }
+      }
+
+      // 2. Draw PCA Eigenvector Arrows
+      if (APP.showOverlays && APP.algo === 'pca' && APP.pcaData.mean) {
+        const mx = toCanvasX(APP.pcaData.mean.x);
+        const my = toCanvasY(APP.pcaData.mean.y);
+
+        // PC1 Arrow (Sky Blue)
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx + APP.pcaData.pc1.x * 120, my - APP.pcaData.pc1.y * 120);
+        ctx.stroke();
+
+        // PC2 Arrow (Indigo)
+        ctx.strokeStyle = '#818cf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx + APP.pcaData.pc2.x * 70, my - APP.pcaData.pc2.y * 70);
+        ctx.stroke();
+      }
+
+      // 3. Draw DBSCAN Epsilon Radius Rings
+      if (APP.showOverlays && APP.algo === 'dbscan') {
+        const pixEps = (APP.params.dbscanEps / 2) * width;
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.15)';
+        ctx.lineWidth = 1;
+        APP.points.filter(p => p.isCore).forEach(p => {
+          ctx.beginPath();
+          ctx.arc(toCanvasX(p.x), toCanvasY(p.y), pixEps, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+
+      // 4. Draw Data Points
+      APP.points.forEach(p => {
+        const cx = toCanvasX(p.x);
+        const cy = toCanvasY(p.y);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+
+        if (APP.algo === 'outlier') {
+          // Heat scale mapping for outliers
+          const alpha = p.anomalyScore;
+          ctx.fillStyle = p.isNoise ? '#f43f5e' : `rgba(16, 185, 129, ${1 - alpha * 0.7})`;
+        } else if (p.isNoise) {
+          ctx.fillStyle = '#64748b'; // Slate Gray for Noise
+        } else if (p.cluster >= 0) {
+          ctx.fillStyle = CLUSTER_COLORS[p.cluster % CLUSTER_COLORS.length];
+        } else {
+          ctx.fillStyle = '#38bdf8';
+        }
+
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // 5. Draw K-Means Centroid Markers
+      if (APP.algo === 'kmeans') {
+        APP.kmeansCentroids.forEach((c, idx) => {
+          const cx = toCanvasX(c.x);
+          const cy = toCanvasY(c.y);
+
+          ctx.fillStyle = CLUSTER_COLORS[idx % CLUSTER_COLORS.length];
+          ctx.beginPath();
+          ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Outer pulsing ring
+          ctx.beginPath();
+          ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+          ctx.strokeStyle = CLUSTER_COLORS[idx % CLUSTER_COLORS.length] + '88';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+      }
+
+      // 6. Draw Spray Cursor Preview Ring when Brush mode is active
+      if (APP.toolMode === 'brush' && APP.isMouseOverCanvas) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(APP.mouseCanvasPos.x, APP.mouseCanvasPos.y, 25, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // --- CHART.JS METRIC VISUALIZATION ---
+    function initCharts() {
+      const ctx = document.getElementById('chart-metrics').getContext('2d');
+      metricsChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'Silhouette Index', data: [], borderColor: '#10b981', borderWidth: 2, pointRadius: 0, tension: 0.1 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { labels: { color: '#94a3b8', font: { size: 10 } } } },
+          scales: {
+            x: { display: false },
+            y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function updateMetricsChart() {
+      if (!metricsChartInstance) return;
+      metricsChartInstance.data.labels = APP.history.silhouette.map((_, i) => i + 1);
+      metricsChartInstance.data.datasets[0].data = APP.history.silhouette;
+      metricsChartInstance.update();
+    }
+
+    // --- INTERACTIVE CONTROLS & DYNAMIC UI ---
+    function updateHyperparametersUI() {
+      const container = document.getElementById('hyperparams-dynamic');
+      container.innerHTML = '';
+
+      if (APP.algo === 'kmeans') {
+        container.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs mb-1 font-medium text-slate-300">
+              <span>Clusters ($K$)</span>
+              <span id="val-k" class="font-mono text-emerald-400 font-semibold">${APP.params.k}</span>
+            </div>
+            <input type="range" id="input-k" min="1" max="8" step="1" value="${APP.params.k}" class="w-full accent-emerald-500 bg-slate-800 h-1.5 rounded appearance-none cursor-pointer">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Distance Metric</label>
+            <select id="select-dist" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="euclidean" ${APP.params.distanceMetric === 'euclidean' ? 'selected' : ''}>Euclidean Distance</option>
+              <option value="manhattan" ${APP.params.distanceMetric === 'manhattan' ? 'selected' : ''}>Manhattan Distance</option>
+            </select>
+          </div>
+        `;
+        document.getElementById('input-k').oninput = (e) => {
+          APP.params.k = parseInt(e.target.value);
+          document.getElementById('val-k').innerText = APP.params.k;
+          resetAlgorithmState();
+        };
+        document.getElementById('select-dist').onchange = (e) => {
+          APP.params.distanceMetric = e.target.value;
+          resetAlgorithmState();
+        };
+      } else if (APP.algo === 'dbscan') {
+        container.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs mb-1 font-medium text-slate-300">
+              <span>Epsilon Radius ($\epsilon$)</span>
+              <span id="val-eps" class="font-mono text-emerald-400 font-semibold">${APP.params.dbscanEps}</span>
+            </div>
+            <input type="range" id="input-eps" min="0.05" max="0.45" step="0.01" value="${APP.params.dbscanEps}" class="w-full accent-emerald-500 bg-slate-800 h-1.5 rounded appearance-none cursor-pointer">
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1 font-medium text-slate-300">
+              <span>Min Points ($MinPts$)</span>
+              <span id="val-minpts" class="font-mono text-emerald-400 font-semibold">${APP.params.dbscanMinPts}</span>
+            </div>
+            <input type="range" id="input-minpts" min="1" max="10" step="1" value="${APP.params.dbscanMinPts}" class="w-full accent-emerald-500 bg-slate-800 h-1.5 rounded appearance-none cursor-pointer">
+          </div>
+        `;
+        document.getElementById('input-eps').oninput = (e) => {
+          APP.params.dbscanEps = parseFloat(e.target.value);
+          document.getElementById('val-eps').innerText = APP.params.dbscanEps;
+          resetAlgorithmState();
+        };
+        document.getElementById('input-minpts').oninput = (e) => {
+          APP.params.dbscanMinPts = parseInt(e.target.value);
+          document.getElementById('val-minpts').innerText = APP.params.dbscanMinPts;
+          resetAlgorithmState();
+        };
+      } else if (APP.algo === 'hac') {
+        container.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs mb-1 font-medium text-slate-300">
+              <span>Target Clusters ($K$)</span>
+              <span id="val-k" class="font-mono text-emerald-400 font-semibold">${APP.params.k}</span>
+            </div>
+            <input type="range" id="input-k" min="1" max="8" step="1" value="${APP.params.k}" class="w-full accent-emerald-500 bg-slate-800 h-1.5 rounded appearance-none cursor-pointer">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Linkage Criterion</label>
+            <select id="select-linkage" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="single" ${APP.params.hacLinkage === 'single' ? 'selected' : ''}>Single Linkage (Min Dist)</option>
+              <option value="complete" ${APP.params.hacLinkage === 'complete' ? 'selected' : ''}>Complete Linkage (Max Dist)</option>
+              <option value="average" ${APP.params.hacLinkage === 'average' ? 'selected' : ''}>Average Linkage</option>
+            </select>
+          </div>
+        `;
+        document.getElementById('input-k').oninput = (e) => {
+          APP.params.k = parseInt(e.target.value);
+          document.getElementById('val-k').innerText = APP.params.k;
+          resetAlgorithmState();
+        };
+        document.getElementById('select-linkage').onchange = (e) => {
+          APP.params.hacLinkage = e.target.value;
+          resetAlgorithmState();
+        };
+      } else if (APP.algo === 'outlier') {
+        container.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs mb-1 font-medium text-slate-300">
+              <span>Sensitivity Threshold</span>
+              <span id="val-thresh" class="font-mono text-rose-400 font-semibold">${APP.params.outlierThreshold}</span>
+            </div>
+            <input type="range" id="input-thresh" min="0.5" max="0.95" step="0.02" value="${APP.params.outlierThreshold}" class="w-full accent-rose-500 bg-slate-800 h-1.5 rounded appearance-none cursor-pointer">
+          </div>
+        `;
+        document.getElementById('input-thresh').oninput = (e) => {
+          APP.params.outlierThreshold = parseFloat(e.target.value);
+          document.getElementById('val-thresh').innerText = APP.params.outlierThreshold;
+          resetAlgorithmState();
+        };
+      } else {
+        container.innerHTML = `<p class="text-xs text-slate-400">PCA computes variance directions globally without hyperparameter constraints.</p>`;
+      }
+    }
+
+    function updateBadges() {
+      document.getElementById('badge-points-count').innerText = `N = ${APP.points.length} points`;
+      const K = new Set(APP.points.map(p => p.cluster).filter(c => c >= 0)).size;
+      document.getElementById('badge-clusters-count').innerText = `K = ${K} clusters`;
+      document.getElementById('stat-iteration').innerText = `Iter: ${APP.iteration}`;
+    }
+
+    // --- SETUP EVENT LISTENERS ---
+    function setupEventListeners() {
+      const selectAlgo = document.getElementById('select-algo');
+      selectAlgo.onchange = (e) => {
+        APP.algo = e.target.value;
+        updateHyperparametersUI();
+        resetAlgorithmState();
+      };
+
+      document.getElementById('select-dataset').onchange = (e) => {
+        APP.datasetName = e.target.value;
+        generateDataset();
+      };
+
+      document.getElementById('input-noise').oninput = (e) => {
+        APP.noise = parseFloat(e.target.value);
+        document.getElementById('val-noise').innerText = APP.noise;
+        generateDataset();
+      };
+
+      document.querySelectorAll('.btn-sample-n').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.btn-sample-n').forEach(b => b.classList.remove('text-emerald-400', 'font-bold'));
+          btn.classList.add('text-emerald-400', 'font-bold');
+          APP.sampleN = parseInt(btn.dataset.n);
+          generateDataset();
+        };
+      });
+
+      // Tool Mode Selection Buttons
+      const btnPointer = document.getElementById('tool-pointer');
+      const btnBrush = document.getElementById('tool-brush');
+
+      function setToolMode(mode) {
+        APP.toolMode = mode;
+        if (mode === 'pointer') {
+          btnPointer.className = 'px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 text-white shadow';
+          btnBrush.className = 'px-2.5 py-1 rounded text-xs font-semibold text-slate-400 hover:bg-slate-800';
+          canvas.style.cursor = 'crosshair';
+        } else {
+          btnBrush.className = 'px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 text-white shadow';
+          btnPointer.className = 'px-2.5 py-1 rounded text-xs font-semibold text-slate-400 hover:bg-slate-800';
+          canvas.style.cursor = 'none';
+        }
+        renderSimulation();
+      }
+
+      btnPointer.onclick = () => setToolMode('pointer');
+      btnBrush.onclick = () => setToolMode('brush');
+
+      // Canvas Pointer Interactions
+      const canvas = document.getElementById('sim-canvas');
+
+      function getDomainCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        const canvasX = (e.clientX - rect.left) * scaleX;
+        const canvasY = (e.clientY - rect.top) * scaleY;
+
+        const x = (canvasX / canvas.width) * 2 - 1;
+        const y = 1 - (canvasY / canvas.height) * 2;
+
+        APP.mouseCanvasPos = { x: canvasX, y: canvasY };
+        APP.mouseDomainPos = { x, y };
+
+        return { x: Math.max(-0.95, Math.min(0.95, x)), y: Math.max(-0.95, Math.min(0.95, y)), canvasX, canvasY };
+      }
+
+      function sprayBatch() {
+        if (!APP.isSpraying) return;
+        const { x, y } = APP.mouseDomainPos;
+        const numPoints = 2; // points per tick
+        const sprayRadius = 0.08; // domain radius
+
+        for (let i = 0; i < numPoints; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * sprayRadius;
+          const px = Math.max(-0.95, Math.min(0.95, x + r * Math.cos(angle)));
+          const py = Math.max(-0.95, Math.min(0.95, y + r * Math.sin(angle)));
+          APP.points.push({ x: px, y: py, cluster: -1 });
+        }
+
+        executeCurrentAlgorithm();
+        updateBadges();
+        renderSimulation();
+      }
+
+      let isDragging = false;
+      let draggedPt = null;
+
+      canvas.onmouseenter = () => {
+        APP.isMouseOverCanvas = true;
+      };
+
+      canvas.onmousedown = (e) => {
+        const { x, y } = getDomainCoords(e);
+
+        if (e.button === 0) { // Left click
+          if (APP.toolMode === 'brush') {
+            APP.isSpraying = true;
+            sprayBatch();
+            if (APP.sprayIntervalId) clearInterval(APP.sprayIntervalId);
+            APP.sprayIntervalId = setInterval(sprayBatch, 40);
+            return;
+          }
+
+          // Check drag near point
+          let found = null, minD = 0.08;
+          APP.points.forEach(p => {
+            const d = Math.hypot(p.x - x, p.y - y);
+            if (d < minD) { minD = d; found = p; }
+          });
+
+          if (found && APP.toolMode === 'pointer') {
+            isDragging = true;
+            draggedPt = found;
+          } else {
+            // Add point
+            APP.points.push({ x, y, cluster: -1 });
+            executeCurrentAlgorithm();
+            updateBadges();
+            renderSimulation();
+          }
+        } else if (e.button === 2) { // Right click remove
+          e.preventDefault();
+          let removeIdx = -1, minD = 0.1;
+          APP.points.forEach((p, idx) => {
+            const d = Math.hypot(p.x - x, p.y - y);
+            if (d < minD) { minD = d; removeIdx = idx; }
+          });
+          if (removeIdx !== -1) {
+            APP.points.splice(removeIdx, 1);
+            executeCurrentAlgorithm();
+            updateBadges();
+            renderSimulation();
+          }
+        }
+      };
+
+      canvas.onmousemove = (e) => {
+        const { x, y } = getDomainCoords(e);
+        APP.isMouseOverCanvas = true;
+
+        if (APP.isSpraying) {
+          renderSimulation();
+          return;
+        }
+
+        if (isDragging && draggedPt) {
+          draggedPt.x = x;
+          draggedPt.y = y;
+          executeCurrentAlgorithm();
+          renderSimulation();
+        } else if (APP.toolMode === 'brush') {
+          renderSimulation();
+        }
+      };
+
+      const stopInteraction = () => {
+        isDragging = false;
+        draggedPt = null;
+        if (APP.isSpraying) {
+          APP.isSpraying = false;
+          if (APP.sprayIntervalId) {
+            clearInterval(APP.sprayIntervalId);
+            APP.sprayIntervalId = null;
+          }
+        }
+      };
+
+      canvas.onmouseup = stopInteraction;
+      canvas.onmouseleave = () => {
+        APP.isMouseOverCanvas = false;
+        stopInteraction();
+        renderSimulation();
+      };
+      canvas.oncontextmenu = (e) => e.preventDefault();
+
+      // Controls
+      document.getElementById('btn-play').onclick = () => {
+        if (APP.isRunning) {
+          APP.isRunning = false;
+          document.getElementById('icon-play').className = 'fa-solid fa-play';
+          document.getElementById('text-play').innerText = 'Auto Run';
+        } else {
+          APP.isRunning = true;
+          document.getElementById('icon-play').className = 'fa-solid fa-pause';
+          document.getElementById('text-play').innerText = 'Pause';
+          
+          function autoLoop() {
+            if (!APP.isRunning) return;
+            APP.iteration++;
+            executeCurrentAlgorithm();
+            updateBadges();
+            renderSimulation();
+            setTimeout(autoLoop, 300);
+          }
+          autoLoop();
+        }
+      };
+
+      document.getElementById('btn-step').onclick = () => {
+        APP.iteration++;
+        executeCurrentAlgorithm();
+        updateBadges();
+        renderSimulation();
+      };
+
+      document.getElementById('btn-reset').onclick = () => resetAlgorithmState();
+      document.getElementById('btn-clear').onclick = () => {
+        APP.points = [];
+        resetAlgorithmState();
+      };
+
+      document.getElementById('chk-show-overlay').onchange = (e) => {
+        APP.showOverlays = e.target.checked;
+        renderSimulation();
+      };
+
+      // Presets
+      document.getElementById('preset-kmeans-moons').onclick = () => {
+        document.getElementById('select-algo').value = 'kmeans';
+        document.getElementById('select-dataset').value = 'moons';
+        APP.algo = 'kmeans';
+        APP.datasetName = 'moons';
+        updateHyperparametersUI();
+        generateDataset();
+      };
+
+      document.getElementById('preset-dbscan-shapes').onclick = () => {
+        document.getElementById('select-algo').value = 'dbscan';
+        document.getElementById('select-dataset').value = 'moons';
+        APP.algo = 'dbscan';
+        APP.datasetName = 'moons';
+        updateHyperparametersUI();
+        generateDataset();
+      };
+
+      document.getElementById('preset-pca-demo').onclick = () => {
+        document.getElementById('select-algo').value = 'pca';
+        document.getElementById('select-dataset').value = 'anisotropic';
+        APP.algo = 'pca';
+        APP.datasetName = 'anisotropic';
+        updateHyperparametersUI();
+        generateDataset();
+      };
+
+      document.getElementById('preset-outliers').onclick = () => {
+        document.getElementById('select-algo').value = 'outlier';
+        document.getElementById('select-dataset').value = 'uniform';
+        APP.algo = 'outlier';
+        APP.datasetName = 'uniform';
+        updateHyperparametersUI();
+        generateDataset();
+      };
+
+      // Modal
+      const modal = document.getElementById('modal-primer');
+      document.getElementById('btn-open-primer').onclick = () => modal.classList.remove('hidden');
+      document.getElementById('btn-close-modal').onclick = () => modal.classList.add('hidden');
+      document.getElementById('btn-modal-gotit').onclick = () => modal.classList.add('hidden');
+
+      window.onresize = () => renderSimulation();
+    }
+
+    // --- INIT APPLICATION ---
+    window.onload = () => {
+      initCharts();
+      setupEventListeners();
+      updateHyperparametersUI();
+      generateDataset();
+    };
+  </script>
+</body>
+</html>
